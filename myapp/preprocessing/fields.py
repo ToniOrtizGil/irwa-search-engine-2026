@@ -111,6 +111,7 @@ def build_processed_document(raw):
         "actual_price": parse_price(raw.get("actual_price")),
         "average_rating": parse_rating(raw.get("average_rating")),
         "url": raw.get("url") or "",
+        "images": list(raw.get("images") or []),
     }
 
     tokens = {}

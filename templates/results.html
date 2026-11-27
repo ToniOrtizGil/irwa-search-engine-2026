@@ -1,27 +1,118 @@
 {% extends "base.html" %}
 {% block page_title %}{{ page_title }}{% endblock %}
-{% block content %}
-    Found <strong>{{ found_counter }}</strong> results...
-    <hr>
-    {% if rag_response %}
-        <div class="mb-4 p-3" style="border: 1px solid #ccc; border-radius: 5px; background-color: #f9f9f9;">
-            <h5>AI-Generated Summary:</h5>
-            <p>{{ rag_response }}</p>
-        </div>
-    {% endif %}
-    <hr>
-    {% for item in results_list %}
-        <div class="pb-3">
-            <div class="doc-title">
-                <a href="{{ item.url }}">{{ item.title }}...
-                </a>
-            </div>
-            <div class="doc-desc">
-                {{ item.doc_date }} — {{ item.description }}
-            </div>
-
-        </div>
-
-    {% endfor %}
+{% block navsearch %}
+<form class="nav-search" method="GET" action="{{ url_for('search') }}">
+    <input class="form-control" name="q" type="search" value="{{ query }}" aria-label="Search" required maxlength="200">
+    <button class="btn btn-primary" type="submit">Search</button>
+</form>
 {% endblock %}
+{% block content %}
+<form class="filters" method="GET" action="{{ url_for('search') }}">
+    <input type="hidden" name="q" value="{{ query }}">
+    <label>Ranking
+        <select class="custom-select custom-select-sm" name="method" onchange="this.form.submit()">
+            {% for key, name in methods.items() %}<option value="{{ key }}" {% if key == method %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+    </label>
+    <label>Sort by
+        <select class="custom-select custom-select-sm" name="sort" onchange="this.form.submit()">
+            {% for key, name in sorts.items() %}<option value="{{ key }}" {% if key == sort %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+    </label>
+    <label>Min. rating
+        <select class="custom-select custom-select-sm" name="rating" onchange="this.form.submit()">
+            <option value="">Any</option>
+            {% for r in [3, 3.5, 4, 4.5] %}<option value="{{ r }}" {% if min_rating == r %}selected{% endif %}>{{ r }}+</option>{% endfor %}
+        </select>
+    </label>
+    <label>Price (₹)
+        <span class="d-flex">
+            <input class="form-control form-control-sm" name="pmin" type="number" min="0" placeholder="min" value="{{ form_pmin|int if form_pmin is not none else '' }}">
+            <input class="form-control form-control-sm ml-1" name="pmax" type="number" min="0" placeholder="max" value="{{ form_pmax|int if form_pmax is not none else '' }}">
+        </span>
+    </label>
+    <label class="check"><input type="checkbox" name="stock" value="1" {% if in_stock %}checked{% endif %} onchange="this.form.submit()"> In stock only</label>
+    <button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button>
+</form>
 
+<p class="result-info">
+    <strong>{{ "{:,}".format(result.total) }}</strong> results
+    {% if result.total != result.total_matched %}(of {{ "{:,}".format(result.total_matched) }} before the filters){% endif %}
+    · {{ methods[method] }} · {{ "%.0f"|format(result.elapsed_ms) }} ms
+</p>
+{% if result.understood %}
+<p class="understood">Understood from your search: <strong>{{ result.understood|join(' · ') }}</strong></p>
+{% endif %}
+{% if result.relaxed %}
+<div class="alert alert-warning">No product contains all the words of your search. Showing the products with the most of them
+    {% if missing %}(not found together with the rest: <strong>{{ missing|join(', ') }}</strong>){% endif %}.</div>
+{% endif %}
+{% if result.unknown_terms %}
+<div class="alert alert-secondary">No product contains <strong>{{ result.unknown_terms|join(', ') }}</strong> (words after pre-processing).</div>
+{% endif %}
+
+{% if page == 1 %}
+<section class="ai-summary" id="ai-summary" data-url="{{ url_for('summary', search_id=search_id, variant=rag_variant) }}">
+    <div class="ai-head">AI summary {% if rag_variant == 'baseline' %}<span class="badge badge-secondary">baseline RAG</span>{% endif %}</div>
+    <div class="ai-body text-muted">Reading the results...</div>
+</section>
+{% endif %}
+
+{% if not items %}
+    <p class="text-muted mt-4">No results. Try fewer words or remove some filters.</p>
+{% endif %}
+<ol class="results" start="{{ items[0].rank if items else 1 }}">
+{% for item in items %}
+    {% set m = item.meta %}
+    <li class="result">
+        <a class="thumb" href="{{ url_for('doc_details', pid=m.pid, sid=search_id, r=item.rank) }}">
+            {% if item.image %}<img src="{{ item.image }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        </a>
+        <div class="result-body">
+            <div class="result-top">
+                <span class="rank">#{{ item.rank }}</span>
+                {% if m.brand %}<span class="brand-name">{{ m.brand }}</span>{% endif %}
+                {% if m.sub_category %}<span class="text-muted">· {{ m.sub_category }}</span>{% endif %}
+            </div>
+            <a class="doc-title" href="{{ url_for('doc_details', pid=m.pid, sid=search_id, r=item.rank) }}">{{ m.title }}</a>
+            <div class="price-line">
+                <span class="price">{{ m.selling_price|inr }}</span>
+                {% if m.actual_price and m.actual_price != m.selling_price %}<span class="mrp">{{ m.actual_price|inr }}</span>{% endif %}
+                {% if m.discount %}<span class="discount">{{ m.discount|int }}% off</span>{% endif %}
+                {% if m.average_rating is not none %}<span class="rating">★ {{ "%.1f"|format(m.average_rating) }}</span>
+                {% else %}<span class="text-muted small">no rating</span>{% endif %}
+                {% if m.out_of_stock %}<span class="badge badge-danger">Out of stock</span>{% endif %}
+            </div>
+            <p class="doc-desc">{{ m.description|truncate(220) if m.description else 'No description.' }}</p>
+            <div class="small">
+                <a href="{{ url_for('outbound', pid=m.pid, sid=search_id, r=item.rank) }}" target="_blank" rel="noopener">View on Flipkart ↗</a>
+                <span class="text-muted">· score {{ "%.3f"|format(item.score) }}</span>
+            </div>
+        </div>
+    </li>
+{% endfor %}
+</ol>
+
+{% if n_pages > 1 %}
+<nav class="pager">
+    {% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('search', page=page-1, sid=search_id, **args) }}">← Previous</a>{% endif %}
+    <span>Page {{ page }} of {{ n_pages }}</span>
+    {% if page < n_pages %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('search', page=page+1, sid=search_id, **args) }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+    var box = document.getElementById('ai-summary');
+    if (!box) return;
+    fetch(box.dataset.url).then(function (r) { return r.json(); }).then(function (d) {
+        var body = box.querySelector('.ai-body');
+        body.classList.remove('text-muted');
+        body.innerHTML = d.html;
+    }).catch(function () {
+        box.querySelector('.ai-body').textContent = 'The AI summary is not available right now.';
+    });
+})();
+</script>
+{% endblock %}

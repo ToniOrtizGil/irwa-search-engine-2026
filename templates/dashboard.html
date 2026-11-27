@@ -1,31 +1,153 @@
 {% extends "base.html" %}
 {% block page_title %}{{ page_title }}{% endblock %}
-
 {% block header %}
-    <!-- Next tag loads Charts.js https://www.chartjs.org/docs/latest/ -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.6.2/chart.min.js"
-            integrity="sha512-tMabqarPtykgDtdtSqCL3uLVM0gS1ZkUAVhRFu1vSEFgvB73niFQWJuvviDyBGBH22Lcau4rHB5p2K2T0Xvr6Q=="
-            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.6.2/chart.min.js"
+        integrity="sha512-tMabqarPtykgDtdtSqCL3uLVM0gS1ZkUAVhRFu1vSEFgvB73niFQWJuvviDyBGBH22Lcau4rHB5p2K2T0Xvr6Q=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 {% endblock %}
-
 {% block content %}
+{% set k = data.kpis %}
+<div class="d-flex align-items-baseline flex-wrap">
+    <h2 class="mr-3">Usage dashboard</h2>
+    <span class="text-muted small">Data kept in memory since the server started ·
+        {% if include_bots %}<a href="{{ url_for('dashboard') }}">hide bots</a>{% else %}<a href="{{ url_for('dashboard', bots=1) }}">include bots</a>{% endif %}
+        · <a href="{{ url_for('analytics_export') }}">download all tables (JSON)</a></span>
+</div>
 
-    <!--
-    Examples of what to show in Dashboard:
+<h5 class="section">Traffic</h5>
+<div class="kpis">
+    <div class="kpi"><b>{{ k.visitors }}</b><span>visitors</span></div>
+    <div class="kpi"><b>{{ k.sessions }}</b><span>sessions</span></div>
+    <div class="kpi"><b>{{ k.requests }}</b><span>HTTP requests</span></div>
+    <div class="kpi"><b>{{ k.session_minutes }}</b><span>min per session</span></div>
+</div>
+<h5 class="section">Search</h5>
+<div class="kpis">
+    <div class="kpi"><b>{{ k.queries }}</b><span>searches</span></div>
+    <div class="kpi"><b>{{ k.queries_per_session }}</b><span>searches per session</span></div>
+    <div class="kpi"><b>{{ k.terms_per_query }}</b><span>words per search</span></div>
+    <div class="kpi {% if k.zero_results > 10 %}warn{% endif %}"><b>{{ k.zero_results }}%</b><span>searches with 0 results</span></div>
+    <div class="kpi"><b>{{ k.relaxed }}%</b><span>relaxed searches (no product had all the words)</span></div>
+</div>
+<h5 class="section">Engagement with the results</h5>
+<div class="kpis">
+    <div class="kpi"><b>{{ k.ctr }}%</b><span>click-through rate (searches with a click)</span></div>
+    <div class="kpi"><b>{{ k.clicks }}</b><span>clicks on results</span></div>
+    <div class="kpi"><b>{{ k.mean_rank }}</b><span>mean position of the clicked result</span></div>
+    <div class="kpi"><b>{{ k.top3 }}%</b><span>clicks in the top 3</span></div>
+    <div class="kpi"><b>{{ k.median_dwell }} s</b><span>median dwell time (mean {{ k.mean_dwell }} s)</span></div>
+    <div class="kpi"><b>{{ k.outbound }}</b><span>visits to Flipkart</span></div>
+</div>
+<h5 class="section">Sessions and missions</h5>
+<div class="kpis">
+    <div class="kpi"><b>{{ k.missions }}</b><span>missions (searches with the same goal)</span></div>
+    <div class="kpi"><b>{{ k.queries_per_mission }}</b><span>searches per mission</span></div>
+    <div class="kpi"><b>{{ k.research_missions }}</b><span>research missions over several sessions</span></div>
+</div>
 
-    - Ranking of visited documents (from results page)
-    - Visitor's preferred browsers
-    - Visitor's city (from IP)
-    - preferred queries ranking
-    - preferred terms
-    - etc.
+<div class="charts">
+    <figure><canvas id="ranks"></canvas>
+        <figcaption><b>Position of the clicked results.</b> How many clicks each position of the ranking gets. Most clicks
+            should go to the first positions: if users often click far down, the ranking puts the good products too low.</figcaption></figure>
+    <figure><canvas id="methods"></canvas>
+        <figcaption><b>Ranking methods.</b> Searches made with each method and their click-through rate. This is implicit
+            feedback: a method whose searches get more clicks, and clicks higher in the list, serves users better.</figcaption></figure>
+    <figure><canvas id="dwell"></canvas>
+        <figcaption><b>Dwell time.</b> Time spent on a product page before going back. Very short visits (&lt;5 s) suggest that
+            the result looked relevant in the list but was not; long visits suggest real interest.</figcaption></figure>
+    <figure><canvas id="hours"></canvas>
+        <figcaption><b>Searches by hour of the day.</b> When the search engine is used (server time).</figcaption></figure>
+    <figure><canvas id="length"></canvas>
+        <figcaption><b>Search length.</b> Number of words typed per search. Longer searches are more specific and, with the
+            AND search, return fewer results.</figcaption></figure>
+    <figure><canvas id="terms"></canvas>
+        <figcaption><b>Most searched terms</b> (after pre-processing). They show which products people look for.</figcaption></figure>
+    <figure><canvas id="devices"></canvas>
+        <figcaption><b>Devices.</b> Computer, mobile or tablet, from the User-Agent of each session.</figcaption></figure>
+    <figure><canvas id="browsers"></canvas>
+        <figcaption><b>Browsers</b> of the sessions, from the User-Agent.</figcaption></figure>
+    <figure><canvas id="os"></canvas>
+        <figcaption><b>Operating systems</b> of the sessions, from the User-Agent.</figcaption></figure>
+    <figure><canvas id="dayparts"></canvas>
+        <figcaption><b>Part of the day.</b> The same searches as the hourly chart, grouped in four periods.</figcaption></figure>
+</div>
 
-    -->
-
-    <h3>Dashboard</h3>
-    <iframe src="/plot_number_of_views" width="600" height="400" style="border: none;"></iframe>
-
-
+<div class="tables">
+    <section>
+        <h5>Top searches</h5>
+        <table class="table table-sm">
+            <tr><th>Search</th><th class="num">Times</th><th class="num">Results</th><th class="num">CTR</th></tr>
+            {% for r in data.top_queries %}<tr><td>{{ r.query }}</td><td class="num">{{ r.count }}</td><td class="num">{{ r.results }}</td><td class="num">{{ r.ctr }}%</td></tr>
+            {% else %}<tr><td colspan="4" class="text-muted">No searches yet.</td></tr>{% endfor %}
+        </table>
+        <p class="note">The CTR of a search is the share of times that somebody clicked at least one result.</p>
+    </section>
+    <section>
+        <h5>Most clicked products</h5>
+        <table class="table table-sm">
+            <tr><th>Product</th><th class="num">Clicks</th><th class="num">Mean pos.</th><th class="num">Dwell</th></tr>
+            {% for r in data.top_docs %}<tr><td><a href="{{ url_for('doc_details', pid=r.pid) }}">{{ r.title|truncate(48) }}</a></td><td class="num">{{ r.clicks }}</td><td class="num">{{ r.rank }}</td><td class="num">{{ '%.0f s'|format(r.dwell) if r.dwell is not none else '-' }}</td></tr>
+            {% else %}<tr><td colspan="4" class="text-muted">No clicks yet.</td></tr>{% endfor %}
+        </table>
+    </section>
+    <section>
+        <h5>Searches without results</h5>
+        {% if data.zero_queries %}<ul class="small">{% for q in data.zero_queries %}<li>{{ q }}</li>{% endfor %}</ul>
+        {% else %}<p class="text-muted small">None.</p>{% endif %}
+        <p class="note">Words that people use and the catalogue does not have: candidates for synonyms or spelling correction.</p>
+    </section>
+    <section>
+        <h5>HTTP requests per page</h5>
+        <table class="table table-sm">
+            <tr><th>Endpoint</th><th class="num">Requests</th><th class="num">Mean time</th></tr>
+            {% for r in data.endpoints %}<tr><td><code>{{ r.endpoint }}</code></td><td class="num">{{ r.count }}</td><td class="num">{{ r.ms }} ms</td></tr>{% endfor %}
+        </table>
+        <p class="note">The server time of <code>summary</code> includes the call to the LLM.</p>
+    </section>
+</div>
+<section>
+    <h5>Last sessions</h5>
+    <table class="table table-sm">
+        <tr><th>Start</th><th class="num">Minutes</th><th>Browser</th><th>OS</th><th>Device</th><th class="num">Searches</th><th class="num">Missions</th><th class="num">Clicks</th></tr>
+        {% for s in data.recent_sessions %}<tr><td>{{ s.start }}</td><td class="num">{{ s.minutes }}</td><td>{{ s.browser }}</td><td>{{ s.os }}</td><td>{{ s.device }}</td><td class="num">{{ s.queries }}</td><td class="num">{{ s.missions }}</td><td class="num">{{ s.clicks }}</td></tr>{% endfor %}
+    </table>
+    <p class="note">A session ends after 30 minutes without requests. A mission is a group of consecutive searches that share a
+        product word (for example “black tshirt” and “black tshirt women cotton”).</p>
+</section>
 {% endblock %}
-
-
+{% block scripts %}
+<script>
+const D = {{ data|tojson }};
+const RED = '#c8102e', GREY = '#8a8f98', PALETTE = ['#c8102e', '#2f6fb0', '#e0a31a', '#3a9d6a', '#7b5ea7', '#8a8f98', '#d1603d', '#2aa1a6'];
+Chart.defaults.font.family = "'Helvetica Neue', Arial, sans-serif";
+Chart.defaults.plugins.legend.display = false;
+function bar(id, labels, values, title, opts) {
+    return new Chart(document.getElementById(id), {type: 'bar',
+        data: {labels: labels, datasets: [{data: values, backgroundColor: RED, borderRadius: 3}]},
+        options: Object.assign({plugins: {title: {display: true, text: title}},
+            scales: {y: {beginAtZero: true, ticks: {precision: 0}}}}, opts || {})});
+}
+bar('ranks', D.ranks.labels, D.ranks.values, 'Clicks by position in the ranking');
+bar('dwell', D.dwell.labels, D.dwell.values, 'Clicks by dwell time');
+bar('hours', D.hours.labels, D.hours.values, 'Searches by hour of the day');
+bar('length', D.query_length.labels.map(function (l) { return l === '8' ? '8+' : l; }), D.query_length.values, 'Searches by number of words');
+bar('terms', D.terms.labels.slice(0, 15), D.terms.values.slice(0, 15), 'Top 15 search terms', {indexAxis: 'y',
+    scales: {x: {beginAtZero: true, ticks: {precision: 0}}}});
+new Chart(document.getElementById('methods'), {type: 'bar',
+    data: {labels: D.methods.labels, datasets: [
+        {label: 'Searches', data: D.methods.queries, backgroundColor: GREY, yAxisID: 'y'},
+        {label: 'CTR (%)', data: D.methods.ctr, backgroundColor: RED, yAxisID: 'y1'}]},
+    options: {plugins: {legend: {display: true}, title: {display: true, text: 'Searches and CTR per ranking method'}},
+        scales: {y: {beginAtZero: true, ticks: {precision: 0}, title: {display: true, text: 'searches'}},
+                 y1: {beginAtZero: true, max: 100, position: 'right', grid: {drawOnChartArea: false}, title: {display: true, text: 'CTR %'}}}}});
+function doughnut(id, series, title) {
+    return new Chart(document.getElementById(id), {type: 'doughnut',
+        data: {labels: series.labels, datasets: [{data: series.values, backgroundColor: PALETTE}]},
+        options: {plugins: {legend: {display: true, position: 'right'}, title: {display: true, text: title}}}});
+}
+doughnut('devices', D.devices, 'Sessions by device');
+doughnut('browsers', D.browsers, 'Sessions by browser');
+doughnut('os', D.os, 'Sessions by operating system');
+doughnut('dayparts', D.day_parts, 'Searches by part of the day');
+</script>
+{% endblock %}

@@ -14,17 +14,19 @@ except LookupError:
 stemmer = PorterStemmer()
 stop_words = set(stopwords.words("english"))
 
-GENDER_WORDS = {"woman": "women", "womens": "women", "womans": "women",
-                "man": "men", "mens": "men", "mans": "men"}
+GENDER_WORDS = {"women": "woman", "womens": "woman", "womans": "woman",
+                "men": "man", "mens": "man", "mans": "man"}
 
 
 def tokenize(text):
-    """Lowercase, split on anything that is not a letter or digit and unify gender words."""
+    """Lowercase, split on anything that is not a letter or digit and put gender words in singular."""
     if not isinstance(text, str):
         return []
     text = text.lower()
     # otherwise "t-shirt" becomes "t" + "shirt" and matches normal shirts
     text = re.sub(r"\bt[\s\-]?shirt", "tshirt", text)
+    # the "v" of "v neck" would be dropped as a one-letter token
+    text = re.sub(r"\bv[\s\-]?neck", "vneck", text)
     text = re.sub(r"[^a-z0-9]", " ", text)
     return [GENDER_WORDS.get(t, t) for t in text.split()]
 

@@ -1,18 +1,65 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Document Detail - IRWA Search Engine</title>
-</head>
-<body>
-<div><a href="/" >Home</a></div>
-<div><a href="/stats" >Stats</a></div>
-<div><a href="/dashboard" >Dashboard</a></div>
-<h1>Document Detail Page</h1>
-<p>This is a placeholder for document details.</p>
-<p>Here you can display more information about the document.</p>
-<p>For example, you might show the full text of the document, metadata, or other relevant details.</p>
-<p>You can also include links to related documents or resources.</p>
-<p>Feel free to customize this page to fit the needs of your application.</p>
-</body>
-</html>
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% if query %}<p><a href="javascript:history.back()">← Back to the results for “{{ query }}”</a></p>{% endif %}
+<div class="detail">
+    <div class="gallery">
+        {% if images %}
+            <img class="main-img" src="{{ images[0] }}" alt="{{ doc.title }}" referrerpolicy="no-referrer">
+            {% if images|length > 1 %}
+            <div class="thumbs">
+                {% for img in images[:6] %}<img src="{{ img }}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                    onclick="document.querySelector('.main-img').src=this.src">{% endfor %}
+            </div>
+            {% endif %}
+        {% else %}<div class="no-img">No image</div>{% endif %}
+    </div>
+    <div class="info">
+        <div class="text-muted">{{ doc.category }} › {{ doc.sub_category }}</div>
+        <h2>{{ doc.title }}</h2>
+        {% if doc.brand %}<div class="brand-name">{{ doc.brand }}</div>{% endif %}
+        <div class="price-line big">
+            <span class="price">{{ doc.selling_price|inr }}</span>
+            {% if doc.actual_price and doc.actual_price != doc.selling_price %}<span class="mrp">{{ doc.actual_price|inr }}</span>{% endif %}
+            {% if doc.discount %}<span class="discount">{{ doc.discount|int }}% off</span>{% endif %}
+        </div>
+        <div class="price-line">
+            {% if doc.average_rating is not none %}<span class="rating">★ {{ "%.1f"|format(doc.average_rating) }}</span>{% else %}<span class="text-muted">No rating yet</span>{% endif %}
+            {% if doc.out_of_stock %}<span class="badge badge-danger">Out of stock</span>{% else %}<span class="badge badge-success">In stock</span>{% endif %}
+        </div>
+        <p><a class="btn btn-primary" href="{{ url_for('outbound', pid=doc.pid, sid=search_id, r=rank) }}" target="_blank" rel="noopener">View on Flipkart ↗</a></p>
+        <table class="table table-sm facts">
+            <tr><th>Seller</th><td>{{ doc.seller or '-' }}</td></tr>
+            <tr><th>Product id</th><td><code>{{ doc.pid }}</code></td></tr>
+            {% if rank %}<tr><th>Position in your search</th><td>#{{ rank }}</td></tr>{% endif %}
+        </table>
+    </div>
+</div>
+<h4>Description</h4>
+<p class="description">{{ doc.description or 'The seller did not write a description.' }}</p>
+{% if doc.product_details %}
+<h4>Product details</h4>
+<table class="table table-sm table-striped details">
+    {% for key, value in doc.product_details.items() %}<tr><th>{{ key }}</th><td>{{ value }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if click_id %}
+<script>
+(function () {
+    // dwell time: time on this page until the user goes back or leaves (sent once per visit)
+    var start = Date.now(), sent = false;
+    function send() {
+        if (sent) return;
+        sent = true;
+        var data = JSON.stringify({click_id: {{ click_id }}, ms: Date.now() - start});
+        navigator.sendBeacon('{{ url_for("dwell") }}', new Blob([data], {type: 'application/json'}));
+    }
+    window.addEventListener('pagehide', send);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') send(); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) { start = Date.now(); sent = false; } });
+})();
+</script>
+{% endif %}
+{% endblock %}

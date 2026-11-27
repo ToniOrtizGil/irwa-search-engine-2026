@@ -140,7 +140,3 @@ def search_tf_idf(query, index, weights, idf, doc_length):
     docs = conjunctive_search(query_terms, index)
     return rank_documents(query_terms, docs, weights, idf, doc_length)
 
-
-def search_in_corpus(query):
-    """Placeholder of the template, the web app search will use search_tf_idf in Part 4."""
-    return ""

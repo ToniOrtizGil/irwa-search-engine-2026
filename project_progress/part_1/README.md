@@ -41,7 +41,7 @@ Using the functions from Python:
 from myapp.preprocessing.text_processing import build_terms
 import pickle
 
-build_terms("men slim jeans blue")               # ['men', 'slim', 'jean', 'blue']
+build_terms("men slim jeans blue")               # ['man', 'slim', 'jean', 'blue'] (gender in singular since Part 4)
 build_terms("Rich look.Designed for comfort", stem=False)
 corpus = pickle.load(open("data/processed/processed_corpus.pkl", "rb"))
 ```

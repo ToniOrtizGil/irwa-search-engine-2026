@@ -9,7 +9,7 @@
 | 1 | Text Processing and Exploratory Data Analysis | `IRWA-2026-part-1` | [`project_progress/part_1`](project_progress/part_1) |
 | 2 | Indexing and Evaluation | `IRWA-2026-part-2` | [`project_progress/part_2`](project_progress/part_2) |
 | 3 | Ranking and Filtering | `IRWA-2026-part-3` | [`project_progress/part_3`](project_progress/part_3) |
-| 4 | RAG, User Interface and Web Analytics | - | web app (`web_app.py`, `myapp/`) |
+| 4 | RAG, User Interface and Web Analytics | `IRWA-2026-part-4` | [`project_progress/part_4`](project_progress/part_4) |
 
 ## Quick start (Part 1)
 
@@ -94,6 +94,30 @@ project_progress/part_3/
 ├── part3_ranking.ipynb         # comparison of the rankings and top-20 lists with word2vec
 ├── word2vec_top20.csv          # top-20 documents of our 5 test queries with word2vec + cosine
 └── README.md                   # Part 3 instructions
+```
+
+## Quick start (Part 4): the web application
+
+```bash
+cp .env.example .env          # then write your GROQ_API_KEY (free at console.groq.com) and a SECRET_KEY
+python web_app.py             # http://127.0.0.1:8088  (first start ~20 s: it builds data/processed/processed_corpus.pkl)
+```
+
+Search page `/`, results `/search?q=...`, product page `/doc/<pid>`, analytics dashboard `/dashboard`.
+Details are in [`project_progress/part_4/README.md`](project_progress/part_4/README.md).
+
+## Code layout added in Part 4
+
+```
+web_app.py                          # Flask app: pages, click and dwell-time tracking, AI summary endpoint
+myapp/search/search_engine.py       # SearchEngine.search(): query conditions, filters, sorting, relaxed search
+myapp/generation/rag.py             # BaselineRAG (template) and ImprovedRAG
+myapp/analytics/analytics_data.py   # in-memory star schema (sessions, requests, queries, clicks) and dashboard
+templates/, static/styles/custom.css
+project_progress/part_4/
+├── compare_rag.py                  # baseline vs improved RAG on the same results
+├── rag_comparison.md               # output of compare_rag.py used in the report
+└── README.md                       # Part 4 instructions
 ```
 
 ---
