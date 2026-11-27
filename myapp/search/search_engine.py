@@ -124,17 +124,26 @@ class SearchEngine:
         return rank_word2vec(terms, docs, e["w2v"], e["doc_vectors"])
 
     def _relaxed_docs(self, terms):
-        """Documents that contain the largest number of query terms (used when the AND search is empty)."""
-        counts = Counter()
+        """
+        Documents for a search that no product matches completely (the AND search is empty): the ones that
+        contain the largest number of query terms and, among them, the most informative ones (highest sum of
+        idf). For "blue skirt" (no product has both) this keeps the products with "skirt", not the 7,174 with "blue".
+
+        Returns:
+        (set of pids, list of the query terms that those documents contain)
+        """
+        idf = self.engine["idf"]
+        found = {}
         for term in set(terms):
             for pid, _ in self.engine["index"].get(term, []):
-                counts[pid] += 1
-        if not counts:
+                found.setdefault(pid, set()).add(term)
+        if not found:
             return set(), []
-        best = max(counts.values())
-        docs = {pid for pid, c in counts.items() if c == best}
-        present = Counter(t for pid in docs for t in set(terms) if pid in self.engine["term_freq"].get(t, {}))
-        return docs, [t for t, _ in present.most_common()]
+        key = lambda ts: (len(ts), sum(idf[t] for t in ts))
+        best = max(key(ts) for ts in found.values())
+        docs = {pid for pid, ts in found.items() if key(ts) == best}
+        matched = set().union(*(found[pid] for pid in docs))
+        return docs, [t for t in dict.fromkeys(terms) if t in matched]
 
     def search(self, query, method=DEFAULT_METHOD, sort="relevance", in_stock_only=False,
                min_rating=None, min_price=None, max_price=None):

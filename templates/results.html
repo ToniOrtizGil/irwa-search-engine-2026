@@ -44,8 +44,10 @@
 <p class="understood">Understood from your search: <strong>{{ result.understood|join(' · ') }}</strong></p>
 {% endif %}
 {% if result.relaxed %}
-<div class="alert alert-warning">No product contains all the words of your search. Showing the products with the most of them
-    {% if missing %}(not found together with the rest: <strong>{{ missing|join(', ') }}</strong>){% endif %}.</div>
+<div class="alert alert-warning">No product contains all the words of your search. Showing the products with
+    <strong>{{ result.matched_terms|join(', ') }}</strong>{% if missing %}; not found together with them:
+    <strong>{{ missing|join(', ') }}</strong>{% endif %} (words after pre-processing).</div>
+{% endif %}.</div>
 {% endif %}
 {% if result.unknown_terms %}
 <div class="alert alert-secondary">No product contains <strong>{{ result.unknown_terms|join(', ') }}</strong> (words after pre-processing).</div>
